@@ -3,7 +3,7 @@ Replace each \\element{...} in a .tex file with an engraved score, inside a new
 timestamped snapshot directory that lualatex can build on its own:
 
     snapshot-2026-11-10-193000/
-        root.tex
+        root.tex       (with every \\input and \\include resolved inline)
         gabc/0001.gabc, 0002.gabc, ...
         *.cls          (copied from the folder the .tex file is in)
 """
@@ -62,6 +62,36 @@ def replace_elements(source, replace):
     return ''.join(out)
 
 
+INCLUDE = re.compile(r'\\(input|include)\{([^}]*)\}')
+
+
+def resolve_includes(path, seen=()):
+    """
+    The text of the .tex file at path with each \\input{...} and \\include{...} replaced
+    by the text of the file it names, recursively, so the snapshot doesn't depend on
+    files outside it. Names resolve against the including file's folder, adding .tex
+    when there is no such file without it; commented-out lines are left alone.
+    """
+    path = path.resolve()
+    if path in seen:
+        raise ValueError(f'{path} includes itself')
+    source = path.read_text(encoding='utf-8')
+
+    def replace(match):
+        line = source[source.rfind('\n', 0, match.start()) + 1:match.start()]
+        if re.search(r'(?<!\\)%', line):
+            return match.group(0)
+        name = path.parent / match.group(2).strip()
+        if not name.is_file():
+            name = name.with_name(name.name + '.tex')
+        body = resolve_includes(name, (*seen, path))
+        if match.group(1) == 'include':
+            return '\\clearpage\n' + body + '\n\\clearpage'
+        return body
+
+    return INCLUDE.sub(replace, source)
+
+
 def precompile(tex):
     source = Path(tex)
     snapshot = source.parent / datetime.now().strftime('snapshot-%Y-%m-%d-%H%M%S')
@@ -72,7 +102,7 @@ def precompile(tex):
     numbers = itertools.count(1)
     with get_ro_engine().connect() as conn:
         (snapshot / 'root.tex').write_text(replace_elements(
-            source.read_text(encoding='utf-8'),
+            resolve_includes(source),
             lambda element: write_score(element, conn, snapshot, next(numbers)),
         ), encoding='utf-8')
     print(snapshot)
