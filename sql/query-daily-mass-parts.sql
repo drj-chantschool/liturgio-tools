@@ -4,8 +4,8 @@
 --   :service_code  (VARCHAR)  e.g. 'MASS'
 --
 -- Behavior:
---   - ctx row: prefer (:jurisdiction, :dt) else ('UNIVERSAL', :dt)
---   - assignments: prefer :jurisdiction rows else UNIVERSAL rows
+--   - ctx row: prefer (:jurisdiction, :dt), then its ancestors per v_jurisdiction_chain
+--   - assignments: prefer :jurisdiction rows, then its ancestors' rows (v_jurisdiction_chain)
 --
 -- Resolution model (phase 4c depth-in-tree):
 --   The day's epoch slug is the starting node. We walk UP the lit_epoch_tree
@@ -66,9 +66,9 @@ WITH RECURSIVE ctx AS (
      AND r.dt           = :dt
      AND r.role         = 'celebrated'
     WHERE pos.dt = :dt
-      AND pos.jurisdiction IN (:jurisdiction, 'UNIVERSAL')
+      AND pos.jurisdiction IN (SELECT ancestor FROM v_jurisdiction_chain WHERE jurisdiction = :jurisdiction)
     ORDER BY
-        CASE WHEN pos.jurisdiction = :jurisdiction THEN 0 ELSE 1 END
+        (SELECT depth FROM v_jurisdiction_chain WHERE jurisdiction = :jurisdiction AND ancestor = pos.jurisdiction)
     LIMIT 1
 ),
 ancestors AS (
@@ -119,7 +119,7 @@ candidates AS (
         ) AS cycle_specificity,
 
         -- Jurisdiction preference: requested jurisdiction beats UNIVERSAL.
-        CASE WHEN lps.jurisdiction = ctx.req_jurisdiction THEN 1 ELSE 0 END
+        100 - (SELECT depth FROM v_jurisdiction_chain WHERE jurisdiction = ctx.req_jurisdiction AND ancestor = lps.jurisdiction)
             AS jur_preference
 
     FROM ctx
@@ -131,7 +131,7 @@ candidates AS (
     -- Epoch-matched assignments from lit_part_sources
     JOIN lit_part_sources lps
       ON lps.part_id = sp.part_id
-     AND lps.jurisdiction IN (ctx.req_jurisdiction, 'UNIVERSAL')
+     AND lps.jurisdiction IN (SELECT ancestor FROM v_jurisdiction_chain WHERE jurisdiction = ctx.req_jurisdiction)
 
     LEFT JOIN ancestors anc
       ON anc.slug = lps.lit_epoch_slug   -- NULL for psalter rows
