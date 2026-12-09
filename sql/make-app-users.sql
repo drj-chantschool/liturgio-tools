@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     user_id        INT UNSIGNED  NOT NULL AUTO_INCREMENT PRIMARY KEY,
     username       VARCHAR(64)   NOT NULL,      -- stored lower-case
     display_name   VARCHAR(120)  NULL,
+    email          VARCHAR(254)  NULL,          -- set by POST /auth/request-account
     password_hash  VARCHAR(255)  NOT NULL,      -- scrypt$n$r$p$salt$hash (base64)
     role_code      VARCHAR(20)   NOT NULL,
     is_active      TINYINT       NOT NULL DEFAULT 1,
@@ -43,6 +44,14 @@ CREATE TABLE IF NOT EXISTS app_user (
     UNIQUE KEY uq_app_user_username (username),
     CONSTRAINT fk_app_user_role FOREIGN KEY (role_code) REFERENCES p_app_role (role_code)
 );
+
+-- Existing databases (CREATE TABLE IF NOT EXISTS won't add it):
+--   ALTER TABLE app_user ADD COLUMN email VARCHAR(254) NULL AFTER display_name;
+-- Public account requests (POST /auth/request-account) insert an INACTIVE
+-- READONLY row as their own DB user, which can do nothing else:
+--   CREATE USER 'liturgio_signup'@'%' IDENTIFIED BY '<generated>';
+--   GRANT INSERT (username, display_name, email, password_hash, role_code, is_active)
+--     ON liturgio.app_user TO 'liturgio_signup'@'%';
 
 -- ------------------------------------------------------------
 -- Bearer API tokens (liturgio-api #6): non-interactive credentials
