@@ -51,6 +51,7 @@ CREATE TABLE chants (
   `source_citation` varchar(500) DEFAULT NULL COMMENT 'Verifiable reference for translation (e.g. liturgies.net URL, book+page, psalm+verse)',
   `is_text_exact` tinyint unsigned DEFAULT '1',
   `derived_from_uid` varchar(80) DEFAULT NULL COMMENT 'English adaptation of this chant_uuid (not provenance)',
+  `derived_from_text_id` bigint unsigned DEFAULT NULL COMMENT 'lit_part_sources row whose vernacular text this chant sets; same translation_source_code as the chant',
   `status` varchar(20) DEFAULT 'draft',
   `notes` varchar(500) DEFAULT NULL,
   `origin_source` varchar(20) NOT NULL DEFAULT 'LOCAL' COMMENT 'GREGOBASE = imported by chants_import; LOCAL = made here (chant_uuid local:<uuid>)',
@@ -70,12 +71,16 @@ CREATE TABLE chants (
   KEY `idx_chants_office_part` (`office_part`),
   KEY `idx_chants_incipit` (`incipit`),
   KEY `idx_chants_derived_from` (`derived_from_uid`),
+  KEY `idx_chants_derived_text` (`derived_from_text_id`),
   CONSTRAINT `chk_chants_origin` CHECK (((`origin_source` = 'GREGOBASE') and (`origin_id` is not null) and (`chant_uuid` = concat('gregobase:',`origin_id`))) or ((`origin_source` = 'LOCAL') and (`chant_uuid` like 'local:%') and (`origin_id` is null))),
   CONSTRAINT `fk_chants_group` FOREIGN KEY (`chant_group_id`) REFERENCES `chant_group` (`chant_group_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_chants_status` FOREIGN KEY (`status`) REFERENCES `p_review_status` (`status_code`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_chants_translation_source` FOREIGN KEY (`translation_source_code`) REFERENCES `p_translation_source` (`translation_source_code`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
 COMMENT='Every chant score, whatever its source (GregoBase import, Dr. J transcriptions)';
+-- Once lit_part_sources exists (added 2026-12-10, scripts/migrate_chants_derived_from_text_id_2026_12_10.py):
+-- ALTER TABLE chants ADD CONSTRAINT fk_chants_derived_text FOREIGN KEY (derived_from_text_id)
+--   REFERENCES lit_part_sources (text_id) ON DELETE SET NULL ON UPDATE CASCADE;
 
 
 -- ============================================================
