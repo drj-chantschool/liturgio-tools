@@ -22,8 +22,9 @@ proper texts.
   - `gregobase.py` — `load_chants(query)`: query `chants` and
     yield [`gabc-tools`](https://github.com/drj-chantschool/gabc-tools)
     `GBChant` objects
-  - `gregobase_sync/` — sync GregoBase data into the `gregobase_chants`
-    staging table / `sync_state` (then run `chants_import.py`)
+  - `gregobase_sync/` — `gregobase_api_sync.py` mirrors GregoBase's open
+    data (nightly export + read-only API) into the `gregobase_chants`
+    staging table (then run `chants_import.py`)
   - `translations/` — scrape ICEL Mass-proper translations from
     liturgies.net and load them into `lit_part_sources` (see
     `translations/HANDOFF.md`)
