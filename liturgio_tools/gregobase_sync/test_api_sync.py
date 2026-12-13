@@ -73,3 +73,7 @@ def test_unchanged_row_has_no_diff_and_new_row_writes_everything():
 def test_headers_without_optional_fields():
     assert build_headers({'incipit': 'A', 'usage': None, 'mode': None, 'sources': [],
                           'transcriber': None, 'commentary': None}, LABELS) == 'name:A;'
+
+
+def test_missing_incipit_stays_empty_so_chants_import_skips_the_stub():
+    assert record_to_row(rec(incipit=''), LABELS)['incipit'] == ''

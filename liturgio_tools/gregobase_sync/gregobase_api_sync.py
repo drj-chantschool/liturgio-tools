@@ -143,7 +143,7 @@ def record_to_row(rec: dict, usage_labels: dict[str, str]) -> dict:
         'id': int(rec['id']),
         'cantusid': _str(rec.get('cantus_id')),
         'version': _str(rec.get('version')),
-        'incipit': rec.get('incipit') or f"(id={rec['id']})",
+        'incipit': rec.get('incipit') or '',  # empty = stub; chants_import skips those
         'initial': int(rec.get('initial') if rec.get('initial') is not None else 1),
         'office-part': _str(rec.get('usage')),
         'mode': _str(rec.get('mode')),
