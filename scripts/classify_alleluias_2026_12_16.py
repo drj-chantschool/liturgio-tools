@@ -1,17 +1,18 @@
-"""Group the Graduale Romanum Alleluias by the melody of the "Alleluia" itself.
+"""Group the Graduale Romanum Alleluias (GRADUALE 1974 and GR08 1908) by the melody of the "Alleluia" itself.
 
 One-off: fills `alleluia_classification` (one row per chant), which the
 liturgio-api admin page /alleluias reads. Re-running rebuilds the table.
 
-Scope: chants the GRADUALE index lists as alleluias, plus those on GRADUALE
-al/al1 lit_part_sources rows.
+Scope: chants either book's index lists as alleluias, plus those on either
+book's al/al1 lit_part_sources rows. Editions of one chant (same chant_group)
+are always put in the same class, so the page can list a chant group once.
 
 What is compared: the notes before the verse (the Alleluia and its jubilus),
 as scale degrees relative to do, so the clef does not matter. Ignored: rhythmic
 signs, neume spacing, barlines, liquescence and other note shapes, rubrics.
 Chants of one mode whose note sequences are at least THRESHOLD alike share a
-class. In the 2026-12-16 data every pair is either identical or at most ~0.69
-alike, so the threshold is not delicate.
+class. In the 2026-12-16 data every pair is either at least 0.91 alike or at
+most ~0.69, so the threshold is not delicate.
 
 Usage:  python classify_alleluias_2026_12_16.py [--execute]   (dry run prints the classes)
 """
@@ -29,18 +30,28 @@ from gabc_tools.elements import elements_gabc_body, load_elements
 THRESHOLD = 0.90
 
 CHANTS_SQL = """
-    SELECT c.chant_uuid, c.incipit, c.mode, c.elements,
+    SELECT c.chant_uuid, c.chant_group_id, c.incipit, c.mode, c.elements,
            (SELECT MIN(CAST(i.page AS UNSIGNED)) FROM chant_indices i
              WHERE i.book = 'GRADUALE' AND i.section_type = 'alleluia'
-               AND i.chant_uuid = c.chant_uuid) AS gr_page
+               AND i.chant_uuid = c.chant_uuid) AS gr_page,
+           (SELECT MIN(CAST(i.page AS UNSIGNED)) FROM chant_indices i
+             WHERE i.book = 'GR08' AND i.section_type = 'alleluia'
+               AND i.chant_uuid = c.chant_uuid) AS gr08_page
     FROM chants c
     WHERE c.chant_uuid IN (
         SELECT chant_uuid FROM chant_indices
-         WHERE book = 'GRADUALE' AND section_type = 'alleluia' AND chant_uuid IS NOT NULL
+         WHERE book IN ('GRADUALE', 'GR08') AND section_type = 'alleluia' AND chant_uuid IS NOT NULL
         UNION
         SELECT l.chant_uuid FROM lit_part_sources l JOIN service_part s ON s.part_id = l.part_id
-         WHERE l.book = 'GRADUALE' AND s.part_code IN ('al', 'al1') AND l.chant_uuid IS NOT NULL)
+         WHERE l.book IN ('GRADUALE', 'GR08') AND s.part_code IN ('al', 'al1')
+           AND l.chant_uuid IS NOT NULL)
 """
+
+
+def book_order(c):
+    """1974 page order first, then chants only the 1908 book has."""
+    return (c['gr_page'] or 10 ** 6, c['gr08_page'] or 10 ** 6, c['incipit'])
+
 
 DDL = """
     CREATE TABLE IF NOT EXISTS alleluia_classification (
@@ -76,11 +87,12 @@ def pitches(gabc):
     out, do = [], None
     for group in re.findall(r'\(([^)]*)\)', gabc):
         group = group.split('|')[0]                      # drop NABC
-        clef = re.fullmatch(r'\s*([cf])b?([1-4])\s*', group)
+        # Anything after the clef is notes: GregoBase has a few "(c3d)".
+        clef = re.match(r'\s*([cf])b?([1-4])\s*', group)
         if clef:
             line = {'1': 3, '2': 5, '3': 7, '4': 9}[clef[2]]     # d f h j
             do = line - (3 if clef[1] == 'f' else 0)
-            continue
+            group = group[clef.end():]
         group = re.sub(r'\[[^\]]*\]|[{}]', '', group)
         group = re.sub(r'[a-mA-M][xy#]|[a-mA-M]\+|[zZ]0?', '', group)    # accidentals, custodes, breaks
         for note, repeat in re.findall(r"([a-mA-M])[<>~owqOQ.'_0-9]*([vs]{0,3})", group):
@@ -117,21 +129,24 @@ def classify(chants):
             return i
 
         for i, j in itertools.combinations(range(len(group)), 2):
-            if similarity(group[i]['notes'], group[j]['notes']) >= THRESHOLD:
+            if (group[i]['chant_group_id'] == group[j]['chant_group_id']
+                    or similarity(group[i]['notes'], group[j]['notes']) >= THRESHOLD):
                 parent[find(i)] = find(j)
         clusters = defaultdict(list)
         for i, c in enumerate(group):
             clusters[find(i)].append(c)
         for members in clusters.values():
-            members.sort(key=lambda c: (c['gr_page'] or 10 ** 6, c['incipit']))
-        ordered = sorted(clusters.values(), key=lambda m: (-len(m), m[0]['gr_page'] or 10 ** 6))
+            members.sort(key=book_order)
+        ordered = sorted(clusters.values(),
+                         key=lambda m: (-len({c['chant_group_id'] for c in m}), book_order(m[0])))
         for num, members in enumerate(ordered, 1):
             label = re.sub(r'\s*\((All\.|Alleluia)\)', '', members[0]['incipit']).strip()
             for c in members:
                 rows.append({'chant_uuid': c['chant_uuid'], 'mode': mode, 'class_num': num,
                              'class_label': label, 'is_exact': int(c['notes'] == members[0]['notes']),
                              'alleluia_notes': ' '.join(map(str, c['notes'])),
-                             'alleluia_gabc': c['gabc'], 'incipit': c['incipit']})
+                             'alleluia_gabc': c['gabc'], 'incipit': c['incipit'],
+                             'chant_group_id': c['chant_group_id']})
     return rows
 
 
