@@ -22,7 +22,7 @@ Modes (dry run unless ``--execute``):
 
 ``--dump`` also retires local ids that are no longer upstream (``duplicateof = -1``, the
 old scraper's convention for a chant GregoBase removed). The incremental mode notices a
-removal when the API answers 404 for an id the change feed lists.
+removal when the API answers 404 (or 410 Gone) for an id the change feed lists.
 
 Row shape (kept identical to what the old scraper wrote, so unchanged chants keep their
 ``chants.origin_hash``):
@@ -55,7 +55,7 @@ from datetime import datetime, timezone
 import requests
 from sqlalchemy import create_engine, text
 
-BASE = "https://gregobase.selapa.net"
+BASE = "https://gregobase.net"
 API = f"{BASE}/api"
 UA = {"User-Agent": "liturgio-gregobase-sync/0.2 (open-data client; rate-limited)"}
 SLEEP_SECONDS = 0.35
@@ -82,7 +82,7 @@ def http_get(url: str, ok404: bool = False) -> requests.Response | None:
             time.sleep(2 ** attempt)
             continue
         time.sleep(SLEEP_SECONDS)
-        if ok404 and r.status_code == 404:
+        if ok404 and r.status_code in (404, 410):
             return None
         if r.status_code >= 500 and attempt < 3:
             time.sleep(2 ** attempt)

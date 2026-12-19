@@ -48,7 +48,7 @@ list_y = result.tsne_coords[:, 1]
 desc = [ch.incipit for ch in result.chants]
 modes = [int(ch.mode or 0) if (ch.mode is None) or (ch.mode.isnumeric()) else 9 for ch in result.chants]
 clusters = result.cluster_labels.tolist()
-urls = [f'https://gregobase.selapa.net/chant.php?id={ch.id}' for ch in result.chants]
+urls = [f'https://gregobase.net/chant/{ch.id}' for ch in result.chants]
 
 # Build neume display strings from syllable data
 neume_displays = []
