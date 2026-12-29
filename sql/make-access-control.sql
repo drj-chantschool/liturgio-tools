@@ -7,8 +7,6 @@
 -- runs; edited on the admin page /admin. Rules:
 --   * admins see everything
 --   * no row here = administrators only (new books start hidden)
---   * LOCAL chants and the GNM* books are administrators only by
---     rule in access.py, whatever these tables say
 --
 -- resource_code has no FK: chant sources have no parameter table,
 -- and on DO these tables outlive every refresh of p_sources.
@@ -68,6 +66,6 @@ CREATE TABLE IF NOT EXISTS access_group_grant (
 );
 
 -- The chant browser is public, so GregoBase's own (already public) chants are.
--- Books are assigned one by one on /admin.
+-- LOCAL chants and every book start unassigned; assign them on /admin.
 INSERT IGNORE INTO access_policy (resource_kind, resource_code, is_public)
 VALUES ('CHANT_SOURCE', 'GREGOBASE', 1);
