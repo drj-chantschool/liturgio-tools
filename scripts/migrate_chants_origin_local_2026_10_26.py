@@ -10,7 +10,7 @@ Before, local chants (Dr. J transcriptions, placeholders, translations) had orig
 2. CHECK chk_chants_origin: a GREGOBASE row is exactly 'gregobase:<origin_id>' (origin_id NOT NULL); a
    LOCAL row is 'local:<uuid>' with origin_id NULL.
 
-Idempotent. Superseded on 2026-12-29 by p_chant_source (migrate_chant_source_2026_12_29.py): does nothing
+Idempotent. Superseded on 2026-12-29 by p_chant_source (sql/migrate-chant-source-2026-12-29.sql): does nothing
 once that table exists, so a re-run can't put the hard-coded source list back.
 
 Usage:
@@ -34,7 +34,7 @@ def main():
     with get_rw_engine().connect() as c:
         if c.execute(text("SELECT 1 FROM information_schema.tables WHERE table_schema = DATABASE() "
                           "AND table_name = 'p_chant_source'")).first():
-            raise SystemExit('Superseded by migrate_chant_source_2026_12_29.py; nothing to do.')
+            raise SystemExit('Superseded by sql/migrate-chant-source-2026-12-29.sql; nothing to do.')
         bad = c.execute(text(
             "SELECT chant_uuid, origin_source, origin_id FROM chants WHERE NOT ("
             "(origin_source = 'GREGOBASE' AND chant_uuid = CONCAT('gregobase:', origin_id)) "
