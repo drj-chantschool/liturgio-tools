@@ -72,7 +72,7 @@ CREATE TABLE chants (
   KEY `idx_chants_incipit` (`incipit`),
   KEY `idx_chants_derived_from` (`derived_from_uid`),
   KEY `idx_chants_derived_text` (`derived_from_text_id`),
-  CONSTRAINT `chk_chants_origin` CHECK (((`origin_source` = 'GREGOBASE') and (`origin_id` is not null) and (`chant_uuid` = concat('gregobase:',`origin_id`))) or ((`origin_source` = 'LOCAL') and (`chant_uuid` like 'local:%') and (`origin_id` is null))),
+  CONSTRAINT `chk_chants_origin` CHECK (((`origin_source` = 'GREGOBASE') and (`origin_id` is not null) and (`chant_uuid` = concat('gregobase:',`origin_id`))) or ((`origin_source` = 'LOCAL') and (`chant_uuid` like 'local:%') and (`origin_id` is null)) or ((`origin_source` = 'AUTH_TEST') and (`origin_id` is not null) and (`chant_uuid` = concat('auth_test:',`origin_id`)))),
   CONSTRAINT `fk_chants_group` FOREIGN KEY (`chant_group_id`) REFERENCES `chant_group` (`chant_group_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_chants_status` FOREIGN KEY (`status`) REFERENCES `p_review_status` (`status_code`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_chants_translation_source` FOREIGN KEY (`translation_source_code`) REFERENCES `p_translation_source` (`translation_source_code`) ON DELETE RESTRICT ON UPDATE CASCADE
