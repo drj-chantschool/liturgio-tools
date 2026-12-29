@@ -8,8 +8,8 @@
 --   * admins see everything
 --   * no row here = administrators only (new books start hidden)
 --
--- resource_code has no FK: chant sources have no parameter table,
--- and on DO these tables outlive every refresh of p_sources.
+-- resource_code has no FK: it names a row of p_chant_source or
+-- p_sources by kind, and on DO these tables outlive every refresh of both.
 -- Like app_user, all five tables live separately on DO:
 -- scripts/sync_to_do.py never copies them (KEEP_ON_DO). There the
 -- admin page writes as its own DB user, which can touch nothing else:
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS app_group_member (
 
 CREATE TABLE IF NOT EXISTS access_policy (
     resource_kind  ENUM('CHANT_SOURCE','BOOK') NOT NULL,
-    resource_code  VARCHAR(40)   NOT NULL,      -- chants.origin_source | p_sources.source_code
+    resource_code  VARCHAR(40)   NOT NULL,      -- p_chant_source | p_sources .source_code
     is_public      TINYINT       NOT NULL DEFAULT 0,   -- 1 = anyone, signed in or not
     updated_by     INT UNSIGNED  NULL,
     updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

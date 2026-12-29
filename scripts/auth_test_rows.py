@@ -12,7 +12,7 @@ until assigned. The copies have their own chant groups and "AUTH_TEST" incipits,
 assignment authority, so neither the matchers nor the real Epiphany rows are affected.
 
     python auth_test_rows.py            create (safe to repeat: replaces the earlier copies)
-    python auth_test_rows.py --remove   delete them; codes, access settings and the CHECK stay
+    python auth_test_rows.py --remove   delete them; codes and access settings stay
 """
 import argparse
 
@@ -22,9 +22,6 @@ from sqlalchemy import URL, create_engine, text
 SRC = 'AUTH_TEST'
 EPOCH = 'NAT-EPI-00-0'
 PARTS = {'in': True, 'gr': True, 'al': False, 'of': False}  # part -> assignment uses the copied chant?
-CHECK = ("(origin_source = 'GREGOBASE' AND origin_id IS NOT NULL AND chant_uuid = CONCAT('gregobase:', origin_id)) "
-         "OR (origin_source = 'LOCAL' AND chant_uuid LIKE 'local:%' AND origin_id IS NULL) "
-         "OR (origin_source = 'AUTH_TEST' AND origin_id IS NOT NULL AND chant_uuid = CONCAT('auth_test:', origin_id))")
 
 
 def copy_row(c, table, where, params, changes, drop=()):
@@ -53,6 +50,9 @@ def remove(c):
 
 
 def create(c):
+    c.execute(text("INSERT INTO p_chant_source (source_code, display_name, sort_order, notes) "
+                   "SELECT :s, 'Access test', 99, 'liturgio-tools/scripts/auth_test_rows.py' FROM DUAL "
+                   "WHERE NOT EXISTS (SELECT 1 FROM p_chant_source WHERE source_code = :s)"), {'s': SRC})
     c.execute(text("INSERT IGNORE INTO p_sources (source_code, display_name, sort_order, is_active, notes) "
                    "VALUES (:s, 'Access test (copied rows)', 99, 0, 'liturgio-tools/scripts/auth_test_rows.py')"),
               {'s': SRC})
@@ -90,13 +90,6 @@ if __name__ == '__main__':
     a = ap.parse_args()
     eng = create_engine(URL.create('mysql+mysqlconnector', 'jcost', keyring.get_password('liturgio-mysql', 'jcost'),
                                    'localhost', 3306, 'liturgio'))
-    with eng.connect() as c:
-        clause = c.execute(text("SELECT check_clause FROM information_schema.check_constraints WHERE "
-                                "constraint_schema = DATABASE() AND constraint_name = 'chk_chants_origin'")).scalar()
-        if not a.remove and SRC not in clause:
-            c.execute(text("ALTER TABLE chants DROP CHECK chk_chants_origin, "
-                           f"ADD CONSTRAINT chk_chants_origin CHECK ({CHECK})"))
-            print('chk_chants_origin now allows AUTH_TEST')
     with eng.begin() as c:
         remove(c)
         if not a.remove:

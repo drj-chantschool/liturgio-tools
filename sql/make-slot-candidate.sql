@@ -32,8 +32,22 @@ CREATE TABLE chant_group (
 -- GregoBase rows are imported from the gregobase_chants staging table by
 -- liturgio_tools.chants_import; local ('Dr. J') chants are written by the API.
 -- ============================================================
+-- Where a chant comes from. A new source is a row here, not a change to chants.
+CREATE TABLE p_chant_source (
+  `source_code` varchar(20) NOT NULL,
+  `display_name` varchar(100) NOT NULL,
+  `sort_order` int NOT NULL,
+  `notes` text,
+  PRIMARY KEY (`source_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT INTO p_chant_source (source_code, display_name, sort_order, notes) VALUES
+  ('GREGOBASE', 'GregoBase', 10, 'Imported from the gregobase_chants staging table by liturgio_tools.chants_import'),
+  ('LOCAL', 'Liturgio’s own chants', 20, 'Made here: chant_uuid local:<uuid>, no origin_id'),
+  ('AUTH_TEST', 'Access test', 99, 'Throwaway copies, liturgio-tools/scripts/auth_test_rows.py');
+
 CREATE TABLE chants (
-  `chant_uuid` varchar(80) NOT NULL COMMENT 'gregobase:<id> | local:<uuid>; referenced by lit_part_sources, chant_indices, derived_from_uid',
+  `chant_uuid` varchar(80) NOT NULL COMMENT 'local:<uuid> | <source>:<origin_id>; referenced by lit_part_sources, chant_indices, derived_from_uid',
   `chant_group_id` bigint unsigned NOT NULL,
   `version` varchar(128) DEFAULT 'english',
   `incipit` varchar(256) DEFAULT NULL,
@@ -54,7 +68,7 @@ CREATE TABLE chants (
   `derived_from_text_id` bigint unsigned DEFAULT NULL COMMENT 'lit_part_sources row whose vernacular text this chant sets; same translation_source_code as the chant',
   `status` varchar(20) DEFAULT 'draft',
   `notes` varchar(500) DEFAULT NULL,
-  `origin_source` varchar(20) NOT NULL DEFAULT 'LOCAL' COMMENT 'GREGOBASE = imported by chants_import; LOCAL = made here (chant_uuid local:<uuid>)',
+  `origin_source` varchar(20) NOT NULL DEFAULT 'LOCAL' COMMENT 'p_chant_source; LOCAL = made here (chant_uuid local:<uuid>)',
   `origin_id` varchar(64) DEFAULT NULL COMMENT 'Row id in the upstream feed',
   `origin_hash` char(64) DEFAULT NULL COMMENT 'SHA-256 of the upstream row at import (chants_import.origin_hash)',
   `origin_pending_hash` char(64) DEFAULT NULL COMMENT 'Upstream changed on a curated row: new hash awaiting review',
@@ -72,7 +86,9 @@ CREATE TABLE chants (
   KEY `idx_chants_incipit` (`incipit`),
   KEY `idx_chants_derived_from` (`derived_from_uid`),
   KEY `idx_chants_derived_text` (`derived_from_text_id`),
-  CONSTRAINT `chk_chants_origin` CHECK (((`origin_source` = 'GREGOBASE') and (`origin_id` is not null) and (`chant_uuid` = concat('gregobase:',`origin_id`))) or ((`origin_source` = 'LOCAL') and (`chant_uuid` like 'local:%') and (`origin_id` is null)) or ((`origin_source` = 'AUTH_TEST') and (`origin_id` is not null) and (`chant_uuid` = concat('auth_test:',`origin_id`)))),
+  CONSTRAINT `chk_chants_origin` CHECK (((`origin_source` = 'LOCAL') and (`origin_id` is null) and (`chant_uuid` like 'local:%'))
+    or ((`origin_source` <> 'LOCAL') and (`origin_id` is not null) and (`chant_uuid` = concat(lower(`origin_source`),':',`origin_id`)))),
+  CONSTRAINT `fk_chants_origin_source` FOREIGN KEY (`origin_source`) REFERENCES `p_chant_source` (`source_code`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_chants_group` FOREIGN KEY (`chant_group_id`) REFERENCES `chant_group` (`chant_group_id`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_chants_status` FOREIGN KEY (`status`) REFERENCES `p_review_status` (`status_code`) ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT `fk_chants_translation_source` FOREIGN KEY (`translation_source_code`) REFERENCES `p_translation_source` (`translation_source_code`) ON DELETE RESTRICT ON UPDATE CASCADE
