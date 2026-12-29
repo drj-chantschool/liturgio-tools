@@ -63,6 +63,11 @@ def replace_elements(source, replace):
 
 
 INCLUDE = re.compile(r'\\(input|include)\{([^}]*)\}')
+# Lines that let an included file compile on its own, dropped when it is inlined.
+STANDALONE = re.compile(
+    r'^[ \t]*\\(?:documentclass(?:\[[^\]]*\])?\{[^}]*\}|begin\{document\}|end\{document\}).*\n?',
+    re.MULTILINE,
+)
 
 
 def resolve_includes(path, seen=()):
@@ -70,7 +75,9 @@ def resolve_includes(path, seen=()):
     The text of the .tex file at path with each \\input{...} and \\include{...} replaced
     by the text of the file it names, recursively, so the snapshot doesn't depend on
     files outside it. Names resolve against the including file's folder, adding .tex
-    when there is no such file without it; commented-out lines are left alone.
+    when there is no such file without it; commented-out lines are left alone. An
+    included file's \\documentclass, \\begin{document} and \\end{document} lines are
+    dropped, so it can still be compiled on its own.
     """
     path = path.resolve()
     if path in seen:
@@ -84,7 +91,7 @@ def resolve_includes(path, seen=()):
         name = path.parent / match.group(2).strip()
         if not name.is_file():
             name = name.with_name(name.name + '.tex')
-        body = resolve_includes(name, (*seen, path))
+        body = STANDALONE.sub('', resolve_includes(name, (*seen, path)))
         if match.group(1) == 'include':
             return '\\clearpage\n' + body + '\n\\clearpage'
         return body
