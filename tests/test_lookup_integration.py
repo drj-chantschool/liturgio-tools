@@ -8,10 +8,9 @@ just the temporal calendar.
 
 Setup / teardown contract
 -------------------------
-``lit_part_assignment`` MUST be left exactly as found. The suite records the
-baseline row count (expected 80), inserts test assignments inside a
-module-scoped fixture, asserts against them, then deletes exactly those rows
-and re-checks the count. Resolver materialization (``materialize_year``) is
+``lit_part_sources`` MUST be left exactly as found. The suite records the
+baseline row count, inserts test rows inside a module-scoped fixture, asserts
+against them, then deletes exactly those rows and re-checks the count. Resolver materialization (``materialize_year``) is
 idempotent and is only (re)run for the test years; it is not torn down.
 
 Data facts these tests rely on (UNIVERSAL jurisdiction, resolver years
@@ -37,7 +36,6 @@ from liturgio_tools.liturgical_calendar.resolver import materialize_year
 
 JURISDICTION = "UNIVERSAL"
 SERVICE_CODE = "MASS"
-BASELINE_ROWS = 80
 
 # A service part we hijack for the saint tests. We pick a part that has no
 # baseline assignment on the saint epochs so the test row is unambiguous.
@@ -74,21 +72,17 @@ def resolver_materialized(engine):
 @pytest.fixture(scope="module")
 def seeded_assignments(engine):
     """
-    Insert test assignments for saint epochs, assert baseline first, and
-    remove exactly the inserted rows afterwards (restoring the 80-row state).
+    Insert test rows for saint epochs and remove exactly those rows afterwards,
+    asserting the table is back to its starting row count.
     """
     # --- Baseline guard ----------------------------------------------------
     with engine.connect() as conn:
         before = conn.execute(
-            text("SELECT COUNT(*) FROM lit_part_assignment")
+            text("SELECT COUNT(*) FROM lit_part_sources")
         ).scalar()
-    assert before == BASELINE_ROWS, (
-        f"Expected {BASELINE_ROWS} baseline rows in lit_part_assignment, "
-        f"found {before}. Aborting to avoid corrupting data."
-    )
 
     insert_sql = text("""
-        INSERT INTO lit_part_assignment
+        INSERT INTO lit_part_sources
             (jurisdiction, part_id, lit_epoch_slug, chant_group_id,
              assignment_authority_code, notes)
         VALUES
@@ -117,17 +111,17 @@ def seeded_assignments(engine):
     # --- Teardown: delete exactly what we inserted -------------------------
     with engine.begin() as conn:
         conn.execute(
-            text("DELETE FROM lit_part_assignment WHERE assignment_id IN "
+            text("DELETE FROM lit_part_sources WHERE text_id IN "
                  "(:a, :b)"),
             {"a": inserted_ids[0], "b": inserted_ids[1]},
         )
     with engine.connect() as conn:
         after = conn.execute(
-            text("SELECT COUNT(*) FROM lit_part_assignment")
+            text("SELECT COUNT(*) FROM lit_part_sources")
         ).scalar()
-    assert after == BASELINE_ROWS, (
-        f"Teardown failed: lit_part_assignment has {after} rows, "
-        f"expected {BASELINE_ROWS}."
+    assert after == before, (
+        f"Teardown failed: lit_part_sources has {after} rows, "
+        f"expected {before}."
     )
 
 
@@ -215,9 +209,15 @@ def test_temporal_day_still_resolves(engine, seeded_assignments):
     assert rows, "Expected temporal assignments on 2028-04-20, got none."
 
     cg = _chant_group_for_part(rows, TEST_PART_INTROIT)
-    # Baseline introit for PASC-OCT-01-5 is chant_group 1332 (assignment_id 2).
-    assert cg == 1332, (
-        f"Expected baseline Easter-octave introit chant_group 1332 on "
+    # The baseline introit is PASC-OCT-01-5's own row (chant gregobase:1332);
+    # compare against its chant_group instead of a hard-coded id.
+    with engine.connect() as conn:
+        expected = conn.execute(text(
+            "SELECT chant_group_id FROM chants WHERE chant_uuid = 'gregobase:1332'"
+        )).scalar()
+    assert expected is not None
+    assert cg == expected, (
+        f"Expected baseline Easter-octave introit chant_group {expected} on "
         f"2028-04-20, got {cg}. Rows: {rows}"
     )
     # And definitely not the saint sentinels.

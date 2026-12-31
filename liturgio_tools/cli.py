@@ -133,21 +133,26 @@ def cmd_lookup_day(args):
         print(f'Cycle:         cycle_wk={cycle_wk}  cycle_sun={cycle_sun}  wkday={wkday}')
         print()
 
-        # Fetch existing lit_part_assignments anchored to this day's epoch slug
-        # (using the depth-in-tree approach: match on lit_epoch_slug = lit_day_id
-        # to show direct day-level assignments; callers wanting full resolution
-        # should use query-daily-mass-parts.sql)
+        # Fetch existing lit_part_sources rows anchored to this day's epoch slug
+        # (direct day-level rows only; callers wanting full resolution through
+        # the epoch tree should use query-daily-mass-parts.sql / parts_for_date).
+        # chant_group_id is the row's group-level link, else its chant's group.
+        # One row per part: the primary option (lowest option_num, newest row).
         assignments = conn.execute(text("""
-            SELECT lpa.assignment_id, lpa.part_id, lpa.chant_group_id,
-                   lpa.assignment_authority_code, lpa.notes,
+            SELECT lps.text_id, lps.part_id,
+                   COALESCE(lps.chant_group_id, ch.chant_group_id) AS chant_group_id,
+                   lps.assignment_authority_code, lps.notes,
                    sp.part_code, sp.display_name,
                    cg.canonical_name
-            FROM lit_part_assignment lpa
-            JOIN service_part sp ON sp.part_id = lpa.part_id
-            JOIN chant_group cg ON cg.chant_group_id = lpa.chant_group_id
-            WHERE lpa.jurisdiction = :jur
-              AND lpa.lit_epoch_slug = :epoch_slug
-            ORDER BY sp.display_order
+            FROM lit_part_sources lps
+            JOIN service_part sp ON sp.part_id = lps.part_id
+            LEFT JOIN chants ch ON ch.chant_uuid = lps.chant_uuid
+            LEFT JOIN chant_group cg
+                   ON cg.chant_group_id = COALESCE(lps.chant_group_id, ch.chant_group_id)
+            WHERE lps.jurisdiction = :jur
+              AND lps.lit_epoch_slug = :epoch_slug
+              AND COALESCE(lps.chant_group_id, ch.chant_group_id) IS NOT NULL
+            ORDER BY sp.display_order, lps.option_num, lps.text_id DESC
         """), {
             'jur': args.jurisdiction,
             'epoch_slug': lit_day_id,
@@ -161,7 +166,9 @@ def cmd_lookup_day(args):
             ORDER BY display_order
         """)).fetchall()
 
-        assigned_part_ids = {row[1]: row for row in assignments}
+        assigned_part_ids = {}
+        for row in assignments:          # rows are ordered primary-first
+            assigned_part_ids.setdefault(row[1], row)
 
         print(f'{"PART":<12} {"STATUS":<12} {"AUTHORITY":<12} {"CHANT GROUP"}')
         print('-' * 70)
@@ -212,7 +219,7 @@ def cmd_lookup_day(args):
                     'chant_group_name': a[7],
                     'authority': a[3],
                 }
-                for a in assignments
+                for a in assigned_part_ids.values()
             ],
             'unassigned_parts': [
                 {'part_id': p[0], 'part_code': p[1], 'display_name': p[2]}
