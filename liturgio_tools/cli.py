@@ -665,15 +665,15 @@ def cmd_assign(args):
         part_id = part[0]
 
         conn.execute(text("""
-            INSERT INTO lit_part_assignment
+            INSERT INTO lit_part_sources
                 (jurisdiction, part_id, lit_epoch_slug,
                  wknum_mod_4, wknum_mod_2,
-                 wkday, cycle_sun, cycle_wk,
+                 wkday, cycle_sun, cycle_wkday,
                  chant_group_id, assignment_authority_code, option_num, notes)
             VALUES
                 (:jur, :part_id, :epoch_slug,
                  :wknum_mod_4, :wknum_mod_2,
-                 :wkday, :cycle_sun, :cycle_wk,
+                 :wkday, :cycle_sun, :cycle_wkday,
                  :gid, :authority, :option_num, :notes)
         """), {
             'jur': args.jurisdiction,
@@ -683,7 +683,7 @@ def cmd_assign(args):
             'wknum_mod_2': args.wknum_mod_2,
             'wkday': args.wkday,
             'cycle_sun': args.cycle_sun,
-            'cycle_wk': args.cycle_wk,
+            'cycle_wkday': args.cycle_wkday,
             'gid': args.chant_group_id,
             'authority': args.authority,
             'option_num': args.option_num,
@@ -697,7 +697,7 @@ def cmd_assign(args):
     print(f'  authority:      {args.authority}')
     print(f'  option_num:     {args.option_num}')
     print(f'  wkday={args.wkday}  wknum_mod_4={args.wknum_mod_4}  wknum_mod_2={args.wknum_mod_2}')
-    print(f'  cycle_sun={args.cycle_sun}  cycle_wk={args.cycle_wk}')
+    print(f'  cycle_sun={args.cycle_sun}  cycle_wkday={args.cycle_wkday}')
     print()
     print('=== JSON ===')
     print(json.dumps({
@@ -711,7 +711,7 @@ def cmd_assign(args):
         'wknum_mod_4': args.wknum_mod_4,
         'wknum_mod_2': args.wknum_mod_2,
         'cycle_sun': args.cycle_sun,
-        'cycle_wk': args.cycle_wk,
+        'cycle_wkday': args.cycle_wkday,
     }, indent=2))
 
 
@@ -798,9 +798,9 @@ def main():
     p_assign.add_argument('--cycle-sun', type=int, default=None,
                           help='Sunday lectionary year: 1=A, 2=B, 0=C (liturgical_year mod 3). '
                                'NULL = all years.')
-    p_assign.add_argument('--cycle-wk', type=int, default=None,
+    p_assign.add_argument('--cycle-wkday', '--cycle-wk', dest='cycle_wkday', type=int, default=None,
                           help='Weekday lectionary year: liturgical_year mod 2. NULL = all years. '
-                               'At most one of --cycle-sun / --cycle-wk may be set.')
+                               'At most one of --cycle-sun / --cycle-wkday may be set.')
     p_assign.add_argument('--option-num', type=int, default=1,
                           help='Option number: 1=primary/GR-default (default), 2=first alternate, '
                                'etc. Use 2+ to record an "or" option alongside the primary.')

@@ -104,7 +104,7 @@ Prerequisites not created in this repo:
     python -m liturgio_tools.cli get-chant --chant-group-id N [--gregobase-id N]
     python -m liturgio_tools.cli save-english --chant-group-id N --gabc-file PATH --source CODE [--source-citation TEXT] [--is-exact 0|1] [--notes TEXT] [--derived-from UID]
     python -m liturgio_tools.cli merge-groups --keep N --merge N [--force]
-    python -m liturgio_tools.cli assign --part-code CODE --season SEASON --subseason SUBSEASON --wknum N --chant-group-id N --authority CODE [--jurisdiction UNIVERSAL] [--wkday 1-7] [--seq N] [--cycle-sun 0|1|2] [--cycle-wk 0|1] [--notes TEXT]
+    python -m liturgio_tools.cli assign --part-code CODE --epoch EPOCH_SLUG --chant-group-id N --authority CODE [--jurisdiction UNIVERSAL] [--wkday 1-7] [--cycle-sun 0|1|2] [--cycle-wkday 0|1] [--option-num N] [--notes TEXT]   # writes lit_part_sources
 
 (or, after `pip install -e .`: `liturgio-tools lookup-day ...`)
 
