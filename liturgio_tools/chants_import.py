@@ -20,7 +20,8 @@ Rows with ``duplicateof`` set, and empty stubs (no incipit; upstream has a few w
 a clef), are skipped unless something already points at them (``lit_part_sources`` /
 ``chant_indices`` ``chant_uuid``, ``chants.derived_from_uid``).
 
-Run after every GregoBase scrape and before any propers load. Dry run by default.
+Run after every GregoBase scrape and before any propers load. It also refreshes ``chants_texts``
+(see :mod:`liturgio_tools.chants_texts`). Dry run by default.
 
 Usage:
     python -m liturgio_tools.chants_import [--execute] [--ids 123 456]
@@ -210,6 +211,8 @@ def main(argv=None):
             conn.rollback()
             return
         apply_plan(conn, plan)
+        from liturgio_tools.chants_texts import sync_texts
+        print('chants_texts:', sync_texts(conn))
     print('written')
 
 
